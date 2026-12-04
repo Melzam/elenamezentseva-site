@@ -59,21 +59,43 @@
     var closer=dlg.querySelector('.dlg-x');
     var opener=null;
     var scrollY=0;
+    var root=document.documentElement;
+    function scrollbarWidth(){
+      return Math.max(0, window.innerWidth - root.clientWidth);
+    }
+    function instantScroll(on){
+      root.style.scrollBehavior = on ? 'auto' : '';
+    }
+    function snapTo(y){
+      instantScroll(true);
+      window.scrollTo(0, y);
+    }
+    var locked=false;
+    function onWinScroll(){
+      if(locked && window.scrollY!==scrollY) snapTo(scrollY);
+    }
     function lock(){
       scrollY=window.scrollY||0;
-      document.documentElement.classList.add('dlg-lock');
-      document.body.style.position='fixed';
-      document.body.style.top='-'+scrollY+'px';
-      document.body.style.left='0';
-      document.body.style.right='0';
+      var sb=scrollbarWidth();
+      if(sb) root.style.setProperty('--dlg-sb', sb+'px');
+      else root.style.removeProperty('--dlg-sb');
+      instantScroll(true);
+      root.classList.add('dlg-lock');
+      locked=true;
+      window.addEventListener('scroll', onWinScroll, {passive:false});
+      snapTo(scrollY);
     }
     function unlock(){
-      document.documentElement.classList.remove('dlg-lock');
-      document.body.style.position='';
-      document.body.style.top='';
-      document.body.style.left='';
-      document.body.style.right='';
-      window.scrollTo(0,scrollY);
+      locked=false;
+      window.removeEventListener('scroll', onWinScroll);
+      instantScroll(true);
+      root.classList.remove('dlg-lock');
+      root.style.removeProperty('--dlg-sb');
+      snapTo(scrollY);
+      requestAnimationFrame(function(){
+        snapTo(scrollY);
+        requestAnimationFrame(function(){ instantScroll(false); });
+      });
     }
     function openCase(btn){
       var art=btn.closest('.case');
@@ -85,7 +107,9 @@
       if(typeof dlg.showModal==='function') dlg.showModal();
       else dlg.setAttribute('open','');
       btn.setAttribute('aria-expanded','true');
-      if(closer) closer.focus();
+      if(closer && closer.focus) closer.focus({preventScroll:true});
+      snapTo(scrollY);
+      requestAnimationFrame(function(){ snapTo(scrollY); });
     }
     function closeCase(){
       if(dlg.open) dlg.close();
@@ -97,9 +121,12 @@
     if(closer) closer.addEventListener('click',closeCase);
     dlg.addEventListener('click',function(e){ if(e.target===dlg) closeCase(); });
     dlg.addEventListener('close',function(){
+      var btn=opener;
+      opener=null;
+      if(btn) btn.setAttribute('aria-expanded','false');
       unlock();
+      if(btn && btn.focus) btn.focus({preventScroll:true});
       body.replaceChildren();
-      if(opener){ opener.setAttribute('aria-expanded','false'); opener.focus(); opener=null; }
     });
     document.addEventListener('keydown',function(e){
       if(e.key==='Escape' && dlg.open) closeCase();
