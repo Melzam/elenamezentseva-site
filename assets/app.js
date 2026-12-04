@@ -2,14 +2,36 @@
 (function(){
   document.documentElement.classList.add('js');
 
-  // --- Цели Метрики: безопасно, даже если счётчик ещё не подключён ---
-  var YM_ID = window.YM_ID || null; // сюда подставится номер счётчика (см. комментарий в index.html)
+  // --- Яндекс Метрика: счётчик грузится только после согласия с cookie ---
+  var YM_ID = window.YM_ID || 114873463;
+  function loadMetrika(){
+    if(window.__ymLoaded || !YM_ID) return;
+    window.__ymLoaded = true;
+    (function(m,e,t,r,i,k,a){
+      m[i]=m[i]||function(){(m[i].a=m[i].a||[]).push(arguments)};
+      m[i].l=1*new Date();
+      for (var j = 0; j < document.scripts.length; j++) {if (document.scripts[j].src === r) { return; }}
+      k=e.createElement(t),a=e.getElementsByTagName(t)[0],k.async=1,k.src=r,a.parentNode.insertBefore(k,a)
+    })(window, document,'script','https://mc.yandex.ru/metrika/tag.js?id='+YM_ID, 'ym');
+    ym(YM_ID, 'init', {ssr:true, webvisor:true, clickmap:true, ecommerce:"dataLayer", referrer:document.referrer, url:location.href, accurateTrackBounce:true, trackLinks:true});
+  }
   function goal(name){
     try{ if(YM_ID && typeof window.ym === 'function'){ window.ym(YM_ID,'reachGoal',name); } }catch(e){}
   }
+  function goalFromClick(el){
+    if(!el) return;
+    var g=el.getAttribute('data-goal');
+    if(g){ goal(g); return; }
+    var href=el.getAttribute('href')||'';
+    if(/t\.me\/MezentsevaTech/i.test(href)) goal('click_tg_channel');
+    else if(/t\.me\/LenMez/i.test(href)) goal('click_telegram');
+    else if(/vk\.ru\/techspecgk/i.test(href)) goal('click_vk');
+    else if(/^mailto:/i.test(href)) goal('click_email');
+    else if(el.classList.contains('case-more')) goal('open_case');
+  }
   document.addEventListener('click',function(e){
-    var a = e.target.closest('[data-goal]');
-    if(a) goal(a.getAttribute('data-goal'));
+    var t=e.target.closest('a,button,[data-goal]');
+    if(t) goalFromClick(t);
   });
 
   // --- Бургер ---
@@ -133,13 +155,15 @@
     });
   }
 
-  // --- Cookie-плашка ---
+  // --- Cookie-плашка: согласие включает Метрику ---
   var ck=document.getElementById('ck');
+  var seen=false; try{seen=localStorage.getItem('ck-ok')==='1';}catch(e){}
+  if(seen) loadMetrika();
   if(ck){
-    var seen=false; try{seen=localStorage.getItem('ck-ok')==='1';}catch(e){}
     if(!seen) ck.classList.add('on');
     ck.querySelector('button').addEventListener('click',function(){
       ck.classList.remove('on'); try{localStorage.setItem('ck-ok','1');}catch(e){}
+      loadMetrika();
     });
   }
 })();
